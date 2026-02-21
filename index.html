@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Electrolyser Data Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-900">
+
+    <div class="max-w-7xl mx-auto py-10 px-4">
+        <header class="mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-800">Electrolyser Data Hub</h1>
+                <p class="text-slate-500 mt-1">Experimental Data Management & Polarization Curve Analysis</p>
+            </div>
+            <div class="flex bg-slate-200 p-1 rounded-lg self-start">
+                <button onclick="switchTab('upload')" id="tab-upload" class="px-6 py-2 rounded-md text-sm font-medium transition-all bg-white shadow-sm">Data Upload</button>
+                <button onclick="switchTab('analytics')" id="tab-analytics" class="px-6 py-2 rounded-md text-sm font-medium transition-all text-slate-600 hover:text-slate-800">Analytics Dashboard</button>
+            </div>
+        </header>
+
+        <div id="content-upload" class="block space-y-6">
+            
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h3 class="font-bold text-slate-700">Format Reference</h3>
+                    <p class="text-sm text-slate-500">Need a template? Download our sample CSV or load it directly into the table.</p>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="downloadSample()" class="flex items-center gap-2 px-4 py-2 border border-slate-300 rounded-lg text-sm font-semibold hover:bg-slate-50 transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        Download Sample CSV
+                    </button>
+                    <button onclick="loadSampleIntoTable()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-semibold hover:bg-slate-700 transition-colors">
+                        Load Sample Data
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white p-8 rounded-xl shadow-sm border border-slate-200">
+                <div id="drop-zone" class="border-2 border-dashed border-blue-200 rounded-lg p-10 flex flex-col items-center justify-center bg-blue-50 hover:bg-blue-100 transition-colors cursor-pointer text-center">
+                    <svg class="w-12 h-12 text-blue-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                    <p class="text-lg font-medium text-blue-700">Drag and drop your experiment CSV here</p>
+                    <p class="text-sm text-slate-400 mt-1 italic">Column names must match the provided sample.</p>
+                    <input type="file" id="csv-input" class="hidden" accept=".csv">
+                </div>
+            </div>
+
+            <div id="preview-container" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                    <h2 class="font-bold text-slate-700" id="preview-title">Data Preview</h2>
+                    <button onclick="clearTable()" class="text-xs text-red-500 hover:text-red-700 font-bold uppercase tracking-wider">Clear Table</button>
+                </div>
+                <div class="overflow-x-auto max-h-[500px]">
+                    <table class="w-full text-left text-[13px] border-collapse">
+                        <thead id="table-head" class="bg-slate-100 sticky top-0 text-slate-700 border-b border-slate-300">
+                            </thead>
+                        <tbody id="table-body" class="divide-y divide-slate-100">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="content-analytics" class="hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <div class="lg:col-span-1 bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-slate-700 mb-4">Select Comparisons</h3>
+                    <div class="space-y-3" id="setup-controls">
+                        <label class="flex items-center space-x-3 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200">
+                            <input type="checkbox" checked value="setup1" class="w-4 h-4 text-blue-600 rounded">
+                            <span class="text-sm font-medium text-slate-600 italic">Exp-A: Standard 80°C</span>
+                        </label>
+                        <label class="flex items-center space-x-3 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200">
+                            <input type="checkbox" value="setup2" class="w-4 h-4 text-blue-600 rounded">
+                            <span class="text-sm font-medium text-slate-600 italic">Exp-B: High Pt Load</span>
+                        </label>
+                        <label class="flex items-center space-x-3 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200">
+                            <input type="checkbox" value="setup3" class="w-4 h-4 text-blue-600 rounded">
+                            <span class="text-sm font-medium text-slate-600 italic">Exp-C: Standard 60°C</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="lg:col-span-3 bg-white p-8 rounded-xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-slate-800 text-lg mb-6">IV-Curve Polarization Plot</h3>
+                    <div class="relative h-[450px]">
+                        <canvas id="polarizationChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const headers = ["Exp. Date", "Cell Type", "Change in Flow Rate", "Active Area.", "Pressure.", "Water Temp.", "Core/ Cell Temp.", "Flow field plate Material", "Membrane Loading (mg/cm^2)", "Flow Field Type ", "Flow Rate", "Current Density", "Voltage Red.", "Torque Applied", "CCM Treatment", "CCM Used Hr", "Cell Operating Hr", "Other Noticable conditions", "IV-Curve"];
+        
+        const sampleRows = [
+            ["2025-07-19", "Standard Cell (Parallel flow field)", "", "25cm2", "1atm", "95°C", "85°C", "Anode: SS316 + Pt / Cathode: SS316 + Pt", "Ir: 2, Pt: 1", "Parallel", "100ml/min", "1A/cm2", "1.68V", "Manual", "1Hr DI/Acid", "1Hr", "3", "None", "See Plot"],
+            ["2025-07-20", "Standard Cell (Serpentine)", "", "25cm2", "1.5atm", "90°C", "80°C", "Anode: Ti / Cathode: Ti", "Ir: 1.5, Pt: 0.5", "Serpentine", "150ml/min", "2A/cm2", "1.75V", "12Nm", "1Hr DI", "5Hr", "12", "Slight leak", "See Plot"]
+        ];
+
+        // --- Sample Management ---
+        function downloadSample() {
+            const csvContent = headers.join(",") + "\n" + sampleRows.map(r => r.join(",")).join("\n");
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute("download", "electrolyser_format_sample.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function loadSampleIntoTable() {
+            const data = sampleRows.map(row => {
+                let obj = {};
+                headers.forEach((h, i) => obj[h] = row[i]);
+                return obj;
+            });
+            displayData({ data, isSample: true });
+        }
+
+        function clearTable() {
+            document.getElementById('preview-container').classList.add('hidden');
+            document.getElementById('table-head').innerHTML = '';
+            document.getElementById('table-body').innerHTML = '';
+        }
+
+        // --- Navigation ---
+        function switchTab(tab) {
+            document.getElementById('tab-upload').className = tab === 'upload' ? "px-6 py-2 rounded-md text-sm font-medium transition-all bg-white shadow-sm" : "px-6 py-2 rounded-md text-sm font-medium transition-all text-slate-600 hover:text-slate-800";
+            document.getElementById('tab-analytics').className = tab === 'analytics' ? "px-6 py-2 rounded-md text-sm font-medium transition-all bg-white shadow-sm" : "px-6 py-2 rounded-md text-sm font-medium transition-all text-slate-600 hover:text-slate-800";
+            document.getElementById('content-upload').style.display = tab === 'upload' ? 'block' : 'none';
+            document.getElementById('content-analytics').style.display = tab === 'analytics' ? 'block' : 'none';
+            if(tab === 'analytics') initChart();
+        }
+
+        // --- CSV Handling ---
+        const input = document.getElementById('csv-input');
+        document.getElementById('drop-zone').onclick = () => input.click();
+        input.onchange = (e) => {
+            Papa.parse(e.target.files[0], {
+                header: true,
+                skipEmptyLines: true,
+                complete: (results) => displayData({ data: results.data, isSample: false })
+            });
+        };
+
+        function displayData({ data, isSample }) {
+            const container = document.getElementById('preview-container');
+            const head = document.getElementById('table-head');
+            const body = document.getElementById('table-body');
+            const title = document.getElementById('preview-title');
+            
+            title.textContent = isSample ? "Data Preview (Sample Template)" : "Data Preview (User Upload)";
+            container.classList.remove('hidden');
+            
+            // Header Row
+            head.innerHTML = `<tr>${headers.map(h => `<th class="px-6 py-3 font-semibold whitespace-nowrap">${h}</th>`).join('')}</tr>`;
+            
+            // Body Rows
+            body.innerHTML = data.map(row => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    ${headers.map(h => `<td class="px-6 py-4 whitespace-nowrap text-slate-600">${row[h] || ''}</td>`).join('')}
+                </tr>
+            `).join('');
+        }
+
+        // --- Analytics Chart ---
+        let chartInstance = null;
+        const dummyData = {
+            setup1: [{x: 0, y: 1.48}, {x: 0.2, y: 1.58}, {x: 0.5, y: 1.68}, {x: 1.0, y: 1.82}, {x: 1.5, y: 1.98}, {x: 2.0, y: 2.15}],
+            setup2: [{x: 0, y: 1.48}, {x: 0.2, y: 1.55}, {x: 0.5, y: 1.62}, {x: 1.0, y: 1.75}, {x: 1.5, y: 1.88}, {x: 2.0, y: 2.02}],
+            setup3: [{x: 0, y: 1.52}, {x: 0.2, y: 1.70}, {x: 0.5, y: 1.85}, {x: 1.0, y: 2.05}, {x: 1.5, y: 2.30}, {x: 2.0, y: 2.60}]
+        };
+
+        function initChart() {
+            if (chartInstance) chartInstance.destroy();
+            const ctx = document.getElementById('polarizationChart').getContext('2d');
+            const selected = Array.from(document.querySelectorAll('#setup-controls input:checked')).map(i => i.value);
+            
+            const datasets = selected.map(id => {
+                const colors = { setup1: '#3b82f6', setup2: '#10b981', setup3: '#f59e0b' };
+                const labels = { setup1: 'Standard 80°C', setup2: 'High Pt Load', setup3: 'Standard 60°C' };
+                return {
+                    label: labels[id],
+                    data: dummyData[id],
+                    borderColor: colors[id],
+                    backgroundColor: colors[id],
+                    tension: 0.3,
+                    pointRadius: 4
+                };
+            });
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: { datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { type: 'linear', title: { display: true, text: 'Current Density (A/cm²)', font: { weight: 'bold' } } },
+                        y: { title: { display: true, text: 'Cell Voltage (V)', font: { weight: 'bold' } }, min: 1.4, max: 2.8 }
+                    },
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+        document.getElementById('setup-controls').addEventListener('change', initChart);
+    </script>
+</body>
+</html>
